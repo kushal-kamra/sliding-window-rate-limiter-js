@@ -8,26 +8,32 @@ class RateLimiter {
 
     allowRequest(userId) {
         if (!this.users.has(userId)) {
-            this.users.set(userId, []);
+            this.users.set(userId, {
+                timestamps: [],
+                head: 0
+            });
         }
 
-        console.log('userId - ', userId);
+        // console.log('userId - ', userId);
 
         let userRequests = this.users.get(userId);
         let cutOffWindow = this.clock() - this.windowMs;
 
-        console.log('this.clock() - ', this.clock());
-        console.log('cutOffWindow - ', cutOffWindow);
+        // console.log('this.clock() - ', this.clock());
+        // console.log('cutOffWindow - ', cutOffWindow);
+        const activeRequests = userRequests.timestamps.length - userRequests.head;
 
-        while (userRequests.length > 0 && userRequests[0] <= cutOffWindow) {
-            userRequests.shift();
+        while (userRequests.head < userRequests.timestamps.length
+            && userRequests.timestamps[userRequests.head] <= cutOffWindow) {
+            
+            userRequests.head++;
         }
 
-        if (userRequests.length >= this.limit) {
+        if (activeRequests >= this.limit) {
             return false;
         }
 
-        userRequests.push(this.clock());;
+        userRequests.timestamps.push(this.clock());
 
         return true;
     }
