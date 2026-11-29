@@ -14,26 +14,39 @@ class RateLimiter {
             });
         }
 
-        // console.log('userId - ', userId);
+        const now = this.clock();
+        const cutOffWindow = now - this.windowMs;
 
         let userRequests = this.users.get(userId);
-        let cutOffWindow = this.clock() - this.windowMs;
 
-        // console.log('this.clock() - ', this.clock());
-        // console.log('cutOffWindow - ', cutOffWindow);
-        const activeRequests = userRequests.timestamps.length - userRequests.head;
-
-        while (userRequests.head < userRequests.timestamps.length
-            && userRequests.timestamps[userRequests.head] <= cutOffWindow) {
-            
+        // 1. Expiration cleanup
+        while (
+            userRequests.head < userRequests.timestamps.length &&
+            userRequests.timestamps[userRequests.head] <= cutOffWindow
+        ) {
             userRequests.head++;
         }
 
+        // 2. Compaction
+        if (
+            userRequests.head >= 100 &&
+            userRequests.head * 2 >= userRequests.timestamps.length
+        ) {
+            userRequests.timestamps = userRequests.timestamps.slice(userRequests.head);
+
+            userRequests.head = 0;
+        }
+
+        // 3. Calculate active requests AFTER cleanup
+        const activeRequests = userRequests.timestamps.length - userRequests.head;
+
+        // 4. Enforce limit
         if (activeRequests >= this.limit) {
             return false;
         }
 
-        userRequests.timestamps.push(this.clock());
+        // 5. Record allowed request
+        userRequests.timestamps.push(now);
 
         return true;
     }
